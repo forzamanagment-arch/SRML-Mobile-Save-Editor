@@ -1,40 +1,29 @@
-# SRML Mobile Save Editor
+# SRML Game Tools 0.1
 
-Android prototype for editing Slime Rancher Mobile save archives.
+Android toolkit for Slime Rancher Mobile.
 
-## Prototype features
+## Features
 
-- Opens ZIP save archives, including extensionless files.
-- Includes a read-only **recognition test** that detects the player block, checks the duplicated Newbucks pattern, and enumerates the compact `SRAD` inventory record group.
-- Reads the `gamesave-sav` entry.
-- Detects and edits both mirrored Newbucks fields.
-- Detects serialized inventory records using the `SRAD` marker.
-- Edits only the currently verified records: Honey slimes (ID 59), Chickadoos (ID 16), and Water (ID 48).
-- Leaves unknown record IDs untouched until their meaning is confirmed.
-- Rebuilds the archive into a separate output file.
-- Suggests the original save filename for the output.
+- Browse existing game worlds through Shizuku.
+- Read and edit supported save data.
+- Edit the currently supported Newbucks and inventory records.
+- Create optional backups before editing.
+- Browse, restore, and clear backup files.
+- English and Russian interface.
+- Dark interface theme.
 
-## Compatibility and safety
+## Compatibility
 
-This is an early, version-specific prototype, not a universal save editor. The Newbucks signatures and inventory record layout were checked against the paired sample saves supplied for this project. If the expected signatures are missing or ambiguous, the app refuses to write a modified archive.
+- Android 7.0 (API 24) or newer.
+- Save format tested against Slime Rancher Mobile 1.1.1103.
+- Shizuku service and permission are required to access the game's save directory.
 
-Only the three verified record IDs are editable in this prototype:
-- 59: Honey slimes
-- 16: Chickadoos
-- 48: Water
-
-Other serialized records are preserved unchanged. They are not exposed as editable inventory until their meaning is verified.
-
-The app does not upload save files. The original archive is not overwritten. After exporting, place the output in the game's save folder using the exact original filename. Keep a backup of the original.
-
-## v0.2: read-only recognition prototype
-
-A first read-only recognizer is now wired into the app. Open the existing editor screen and choose **Тест распознавания нового сохранения**. It currently checks the duplicated Newbucks value at two positions relative to the `SRPL` player marker and scans for the largest compact group of `SRAD` inventory records near that player block. It labels known IDs 3 (Pink Slime), 16 (Hen-Hen), 18 (Chickadoo), and 37 (Tabby Slime); unknown IDs remain numeric.
-
-The recognizer is calibrated against one supplied save from game build `1.1.1103`. It is a test implementation, not a complete structural parser. It does not yet recognize keys, burst Gordos, water-slot unlock state, day/time, or health/energy semantics. It does not modify or export the selected save. The next test is to load a second save from the same game build and compare every displayed value with the game.
-
-The design and parser safety requirements are documented in [SAVE_PATTERN_ENGINE_V02.md](docs/SAVE_PATTERN_ENGINE_V02.md) and the training sample in [TRAINING_FIXTURE_20261125_GAME2.md](docs/TRAINING_FIXTURE_20261125_GAME2.md).
+This is an early, version-specific release. Only verified save fields and inventory record types are editable. Unknown save data is preserved; unsupported game versions or unrecognized structures may not be editable.
 
 ## Build
 
-GitHub Actions workflow **Build SRML Mobile Save Editor** builds a debug APK on push or manual dispatch.
+The GitHub Actions workflow **Build SRML Game Tools 0.1** builds a debug APK on pushes to `main` or by manual dispatch.
+
+## Scope of this release
+
+SRML Game Tools 0.1 contains the Save Editor and backup tools. APK modification and SRML Mod Menu prototypes are not included.

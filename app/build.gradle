@@ -15,8 +15,8 @@ android {
         applicationId 'com.srmlmobile.saveeditor'
         minSdk 24
         targetSdk 35
-        versionCode 5
-        versionName '0.3-inventory-editor'
+        versionCode 6
+        versionName '0.1'
     }
 
     compileOptions {

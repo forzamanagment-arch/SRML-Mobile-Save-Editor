@@ -22,10 +22,7 @@ import android.view.animation.OvershootInterpolator;
 import android.view.View;
 import android.content.Intent;
 import android.net.Uri;
-import android.provider.Settings;
-import android.os.Build;
 import android.content.pm.PackageManager;
-import android.content.pm.ResolveInfo;
 import android.text.InputType;
 import android.widget.EditText;
 import android.widget.Button;
@@ -59,12 +56,7 @@ public class MainActivity extends Activity {
     private LinearLayout pageStrip;
     private final LinearLayout[] pageContents=new LinearLayout[4];
     private int pageWidth;
-    private Button shizukuButton,overlayPermissionButton,modifyApkButton;
-    private TextView overlayStatus,modifyApkStatus;
-    private static final int PICK_GAME_APK=4202;
-    private static final String EXPECTED_GAME_PACKAGE="com.playdigious.slimerancher";
-    private static final String EXPECTED_GAME_VERSION="1.1.1103";
-    private Uri selectedGameApkUri;
+    private Button shizukuButton;
     private LinearLayout permissionPanel;
     private int homeMode=0;
     private final android.os.Handler navHandler=new android.os.Handler(android.os.Looper.getMainLooper());
@@ -130,42 +122,6 @@ public class MainActivity extends Activity {
         permissionPanel=new LinearLayout(this);
         permissionPanel.setOrientation(LinearLayout.VERTICAL);
         permissionPanel.addView(shizukuPanel);
-        LinearLayout overlayPanel=new LinearLayout(this);
-        overlayPanel.setOrientation(LinearLayout.VERTICAL);
-        overlayPanel.setPadding(dp(14),dp(10),dp(14),dp(10));
-        overlayPanel.setBackground(background(cardColor(),borderColor(),dp(22)));
-        overlayStatus=text("",13,mutedColor(),false);
-        overlayPanel.addView(overlayStatus);
-        overlayPermissionButton=actionButton(tr("Grant overlay permission","Выдать разрешение оверлея"),this::requestOverlayPermission);
-        LinearLayout.LayoutParams overlayButtonParams=new LinearLayout.LayoutParams(-1,dp(44));
-        overlayButtonParams.topMargin=dp(8);
-        overlayPanel.addView(overlayPermissionButton,overlayButtonParams);
-        LinearLayout.LayoutParams overlayPanelParams=new LinearLayout.LayoutParams(-1,-2);
-        overlayPanelParams.topMargin=dp(9);
-        permissionPanel.addView(overlayPanel,overlayPanelParams);
-
-        LinearLayout modifyApkPanel=new LinearLayout(this);
-        modifyApkPanel.setOrientation(LinearLayout.VERTICAL);
-        modifyApkPanel.setPadding(dp(14),dp(10),dp(14),dp(10));
-        modifyApkPanel.setBackground(background(cardColor(),borderColor(),dp(22)));
-        TextView modifyApkTitle=text(tr("Modify game APK","Модифицировать APK игры"),15,inkColor(),true);
-        modifyApkPanel.addView(modifyApkTitle);
-        TextView modifyApkDescription=text(
-            tr("Prepare a separate modded copy of Slime Rancher. Before any changes, SRML Game Tools will preserve your pt_saves folder in /sdcard/BackupPT_SAVES. The original game and its saves will not be deleted.",
-               "Подготовь отдельную модифицированную копию Slime Rancher. Перед изменениями SRML Game Tools сохранит папку pt_saves в /sdcard/BackupPT_SAVES. Оригинальная игра и её сохранения не будут удалены."),
-            12,mutedColor(),false);
-        modifyApkDescription.setPadding(0,dp(6),0,dp(2));
-        modifyApkPanel.addView(modifyApkDescription);
-        modifyApkStatus=text(tr("Waiting for APK selection","Ожидает выбора APK"),12,mutedColor(),false);
-        modifyApkStatus.setPadding(0,dp(7),0,dp(2));
-        modifyApkPanel.addView(modifyApkStatus);
-        modifyApkButton=actionButton(tr("Select APK and continue","Выбрать APK и продолжить"),this::chooseGameApk);
-        LinearLayout.LayoutParams modifyButtonParams=new LinearLayout.LayoutParams(-1,dp(44));
-        modifyButtonParams.topMargin=dp(8);
-        modifyApkPanel.addView(modifyApkButton,modifyButtonParams);
-        LinearLayout.LayoutParams modifyPanelParams=new LinearLayout.LayoutParams(-1,-2);
-        modifyPanelParams.topMargin=dp(9);
-        permissionPanel.addView(modifyApkPanel,modifyPanelParams);
         root.addView(permissionPanel);
 
         pager=new HorizontalScrollView(this);
@@ -271,13 +227,11 @@ public class MainActivity extends Activity {
         setContentView(root);
         setPage(0);
         refreshStatus();
-        updateOverlayStatus();
     }
 
     @Override protected void onResume(){
         super.onResume();
         refreshStatus();
-        updateOverlayStatus();
     }
 
     private int getStatusBarInset(){
@@ -309,157 +263,6 @@ public class MainActivity extends Activity {
     }
     private static final String GAME_PACKAGE = "com.playdigious.slimerancher";
 
-    private void launchGame(){
-        AppLog.i(this,"GAME_LAUNCH","Checking native game package: "+GAME_PACKAGE);
-        try{
-            getPackageManager().getPackageInfo(GAME_PACKAGE,0);
-            Intent intent=getPackageManager().getLaunchIntentForPackage(GAME_PACKAGE);
-            if(intent!=null){
-                AppLog.i(this,"GAME_LAUNCH","Found installed game package "+GAME_PACKAGE+"; launching");
-                startActivity(intent);
-                return;
-            }
-            AppLog.e(this,"GAME_LAUNCH","Package is installed but has no launcher intent: "+GAME_PACKAGE);
-            showLaunchTargetDialog(tr("The game package is installed, but Android did not return a launch activity.","Пакет игры установлен, но Android не вернул экран запуска."));
-        }catch(PackageManager.NameNotFoundException e){
-            AppLog.exception(this,"GAME_LAUNCH","PackageNotFound: "+GAME_PACKAGE,e);
-            showLaunchTargetDialog(tr("The default game package was not visible or was not installed. Choose an installed app or enter its package name.","Пакет игры не найден или скрыт Android. Выбери установленное приложение либо введи имя пакета."));
-        }catch(SecurityException e){
-            AppLog.exception(this,"GAME_LAUNCH","PermissionDenied while checking "+GAME_PACKAGE,e);
-            showLaunchTargetDialog(tr("Android denied access to the app information. Check app visibility settings.","Android запретил доступ к сведениям приложения. Проверь видимость пакетов."));
-        }catch(Throwable t){
-            AppLog.exception(this,"GAME_LAUNCH","Unexpected launch error for "+GAME_PACKAGE,t);
-            showLaunchTargetDialog(tr("Could not launch the game: ","Не удалось запустить игру: ")+t.getClass().getSimpleName());
-        }
-    }
-
-    private void launchPackage(String packageName){
-        String target=packageName==null?"":packageName.trim();
-        if(target.isEmpty()){
-            showLaunchTargetDialog(tr("Enter a package name first.","Сначала введи имя пакета."));
-            return;
-        }
-        try{
-            getPackageManager().getPackageInfo(target,0);
-            Intent intent=getPackageManager().getLaunchIntentForPackage(target);
-            if(intent==null){
-                AppLog.e(this,"GAME_LAUNCH","Installed package has no launch intent: "+target);
-                showLaunchTargetDialog(tr("This package is installed but has no launcher activity.","Этот пакет установлен, но у него нет экрана запуска."));
-                return;
-            }
-            AppLog.i(this,"GAME_LAUNCH","Launching manually selected package: "+target);
-            startActivity(intent);
-        }catch(PackageManager.NameNotFoundException e){
-            AppLog.exception(this,"GAME_LAUNCH","PackageNotFound for manual target: "+target,e);
-            showLaunchTargetDialog(tr("Package not found: ","Пакет не найден: ")+target);
-        }catch(SecurityException e){
-            AppLog.exception(this,"GAME_LAUNCH","PermissionDenied for manual target: "+target,e);
-            showLaunchTargetDialog(tr("Permission denied for package: ","Нет доступа к пакету: ")+target);
-        }catch(Throwable t){
-            AppLog.exception(this,"GAME_LAUNCH","Manual launch failed for "+target,t);
-            showLaunchTargetDialog(tr("Launch failed: ","Ошибка запуска: ")+t.getClass().getSimpleName());
-        }
-    }
-
-    private void showLaunchTargetDialog(String reason){
-        LinearLayout card=new LinearLayout(this);
-        card.setOrientation(LinearLayout.VERTICAL);
-        card.setPadding(dp(18),dp(8),dp(18),dp(18));
-        card.setBackground(background(cardColor(),borderColor(),dp(28)));
-        View pinkBar=new View(this);
-        pinkBar.setBackground(background(PINK,Color.TRANSPARENT,dp(8)));
-        card.addView(pinkBar,new LinearLayout.LayoutParams(-1,dp(6)));
-        TextView title=text(tr("Choose game app","Выбрать приложение игры"),21,inkColor(),true);
-        title.setPadding(0,dp(14),0,dp(6));
-        card.addView(title);
-        TextView message=text(reason,13,mutedColor(),false);
-        message.setPadding(0,0,0,dp(10));
-        card.addView(message);
-        TextView packageLabel=text(tr("Package name","Имя пакета"),12,inkColor(),true);
-        card.addView(packageLabel);
-        EditText packageInput=new EditText(this);
-        packageInput.setSingleLine(true);
-        packageInput.setText(GAME_PACKAGE);
-        packageInput.setTextSize(14);
-        packageInput.setInputType(InputType.TYPE_CLASS_TEXT);
-        packageInput.setTextColor(inkColor());
-        packageInput.setHintTextColor(mutedColor());
-        packageInput.setPadding(dp(12),dp(8),dp(12),dp(8));
-        packageInput.setBackground(background(cardColor(),borderColor(),dp(14)));
-        LinearLayout.LayoutParams inputParams=new LinearLayout.LayoutParams(-1,dp(46));
-        inputParams.topMargin=dp(5);
-        card.addView(packageInput,inputParams);
-
-        TextView appsTitle=text(tr("Matching installed apps","Подходящие установленные приложения"),12,inkColor(),true);
-        appsTitle.setPadding(0,dp(12),0,dp(5));
-        card.addView(appsTitle);
-        LinearLayout appList=new LinearLayout(this);
-        appList.setOrientation(LinearLayout.VERTICAL);
-        Intent launcherQuery=new Intent(Intent.ACTION_MAIN);
-        launcherQuery.addCategory(Intent.CATEGORY_LAUNCHER);
-        List<ResolveInfo> launchables=getPackageManager().queryIntentActivities(launcherQuery,0);
-        int shown=0;
-        for(ResolveInfo candidate:launchables){
-            String pkg=candidate.activityInfo.packageName;
-            String label=String.valueOf(candidate.loadLabel(getPackageManager()));
-            String searchable=(pkg+" "+label).toLowerCase(java.util.Locale.ROOT);
-            if(!(searchable.contains("slime")||searchable.contains("rancher")||
-                 searchable.contains("monomi")||searchable.contains("playdigious")||
-                 searchable.contains("winlator")||searchable.contains("mobox")||
-                 searchable.contains("exagear"))) continue;
-            TextView app=text(label+"  ·  "+pkg,12,inkColor(),false);
-            app.setPadding(dp(10),dp(8),dp(10),dp(8));
-            app.setBackground(background(Color.rgb(245,240,232),borderColor(),dp(12)));
-            LinearLayout.LayoutParams appParams=new LinearLayout.LayoutParams(-1,-2);
-            appParams.bottomMargin=dp(4);
-            appList.addView(app,appParams);
-            app.setOnClickListener(v->packageInput.setText(pkg));
-            shown++;
-        }
-        if(shown==0){
-            TextView none=text(tr("No matching launcher apps were found. You can still enter a package above.","Подходящие приложения не найдены. Имя пакета всё равно можно ввести вручную."),11,mutedColor(),false);
-            appList.addView(none);
-        }
-        ScrollView appScroll=new ScrollView(this);
-        appScroll.setFillViewport(false);
-        appScroll.addView(appList);
-        card.addView(appScroll,new LinearLayout.LayoutParams(-1,dp(112)));
-
-        LinearLayout actions=new LinearLayout(this);
-        actions.setOrientation(LinearLayout.HORIZONTAL);
-        actions.setGravity(Gravity.END|Gravity.CENTER_VERTICAL);
-        Button cancel=new Button(this);
-        cancel.setText(tr("Cancel","Отмена"));
-        cancel.setAllCaps(false);
-        cancel.setTextColor(TEAL);
-        cancel.setTypeface(GameAssets.typeface(this,true));
-        cancel.setBackground(background(Color.TRANSPARENT,TEAL,dp(28)));
-        Button launch=new Button(this);
-        launch.setText(tr("Launch","Запустить"));
-        launch.setAllCaps(false);
-        launch.setTextColor(Color.WHITE);
-        launch.setTypeface(GameAssets.typeface(this,true));
-        launch.setBackground(background(PINK,Color.TRANSPARENT,dp(28)));
-        LinearLayout.LayoutParams cancelParams=new LinearLayout.LayoutParams(0,dp(44),1);
-        cancelParams.rightMargin=dp(8);
-        actions.addView(cancel,cancelParams);
-        actions.addView(launch,new LinearLayout.LayoutParams(0,dp(44),1));
-        LinearLayout.LayoutParams actionParams=new LinearLayout.LayoutParams(-1,-2);
-        actionParams.topMargin=dp(12);
-        card.addView(actions,actionParams);
-        AlertDialog dialog=new AlertDialog.Builder(this).setView(card).create();
-        cancel.setOnClickListener(v->dialog.dismiss());
-        launch.setOnClickListener(v->{String pkg=packageInput.getText().toString();dialog.dismiss();launchPackage(pkg);});
-        dialog.show();
-        if(dialog.getWindow()!=null){
-            dialog.getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT));
-            dialog.getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND);
-            android.view.WindowManager.LayoutParams params=dialog.getWindow().getAttributes();
-            params.dimAmount=0.45f;
-            dialog.getWindow().setAttributes(params);
-            dialog.getWindow().setLayout(getResources().getDisplayMetrics().widthPixels-dp(32),-2);
-        }
-    }
     private void setPage(int page){
         page=Math.max(0,Math.min(3,page));
         selectedPage=page;
@@ -479,7 +282,6 @@ public class MainActivity extends Activity {
         if(page==0){
             if(homeMode==0)renderHome();
             else if(homeMode==1)scanSaves();
-            else renderModMenuControls();
         }
         else if(page==1)showBackups();
         else if(page==2)renderSettings();
@@ -548,10 +350,8 @@ public class MainActivity extends Activity {
         russian=ru;getSharedPreferences("srml_settings",MODE_PRIVATE).edit().putBoolean("russian",ru).apply();setPage(2);
         refreshStatus();
         if(shizukuButton!=null)shizukuButton.setText(tr("Connect Shizuku","Подключить Shizuku"));
-        updateOverlayStatus();
         if(selectedPage==0){
             if(homeMode==0)renderHome();
-            else if(homeMode==2)renderModMenuControls();
         }
     }
     private void renderAbout(){
@@ -567,7 +367,7 @@ public class MainActivity extends Activity {
         card.addView(slimeIcon,new LinearLayout.LayoutParams(dp(82),dp(82)));
         TextView name=text("SRML Game Tools",24,inkColor(),true);name.setTypeface(GameAssets.typeface(this,true));name.setPadding(0,dp(17),0,dp(4));card.addView(name);
         card.addView(text("Version "+BuildConfig.VERSION_NAME,13,Color.rgb(155,168,181),false));
-        TextView description=text(tr("An Android toolkit for Slime Rancher Mobile. Edit world saves, manage backups, and use the prototype floating Mod Menu.","Набор инструментов для Slime Rancher Mobile: редактирование миров, управление резервными копиями и плавающее Mod Menu в режиме прототипа."),15,mutedColor(),false);
+        TextView description=text(tr("An Android toolkit for Slime Rancher Mobile. Edit supported world save data and manage backups.","Набор инструментов для Slime Rancher Mobile: редактирование поддерживаемых данных миров и управление резервными копиями."),15,mutedColor(),false);
         description.setGravity(Gravity.START);description.setTextAlignment(View.TEXT_ALIGNMENT_VIEW_START);description.setPadding(0,dp(16),0,0);card.addView(description);
         LinearLayout.LayoutParams aboutCardParams=new LinearLayout.LayoutParams(-1,-2);aboutCardParams.bottomMargin=dp(16);content.addView(card,aboutCardParams);
 
@@ -742,7 +542,6 @@ public class MainActivity extends Activity {
         catch(Throwable ignored){}
         if(status!=null)status.setText(binder?(granted?tr("● Shizuku connected","● Shizuku подключён"):tr("● Shizuku permission required","● Требуется разрешение Shizuku")):tr("● Shizuku is not connected","● Shizuku не подключён"));
         if(shizukuButton!=null)shizukuButton.setVisibility(granted?View.GONE:View.VISIBLE);
-        updateOverlayStatus();
     }
     private void requestShizuku(){
         try{
@@ -752,48 +551,6 @@ public class MainActivity extends Activity {
         }catch(Throwable t){show(tr("Could not connect Shizuku: ","Не удалось подключить Shizuku: ")+t.getClass().getSimpleName());}
     }
 
-    private boolean canDrawOverlay(){
-        return Build.VERSION.SDK_INT<23 || Settings.canDrawOverlays(this);
-    }
-
-    private void requestOverlayPermission(){
-        if(canDrawOverlay()){updateOverlayStatus();return;}
-        try{
-            Intent intent=new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,Uri.parse("package:"+getPackageName()));
-            startActivity(intent);
-        }catch(Throwable t){show(tr("Could not open overlay settings.","Не удалось открыть настройки оверлея."));}
-    }
-
-    private void updateOverlayStatus(){
-        boolean granted=canDrawOverlay();
-        if(overlayStatus!=null)overlayStatus.setText(granted
-            ?tr("● Overlay permission granted","● Разрешение оверлея выдано")
-            :tr("● Overlay permission required","● Требуется разрешение оверлея"));
-        if(overlayPermissionButton!=null){
-            overlayPermissionButton.setText(granted?tr("Overlay permission granted","Разрешение оверлея выдано"):tr("Grant overlay permission","Выдать разрешение оверлея"));
-            overlayPermissionButton.setEnabled(!granted);
-            overlayPermissionButton.setAlpha(granted?0.65f:1f);
-        }
-    }
-
-    private void startLiveMenu(){
-        if(!canDrawOverlay()){
-            requestOverlayPermission();
-            return;
-        }
-        try{
-            Intent intent=new Intent(this,LiveMenuOverlayService.class);
-            if(Build.VERSION.SDK_INT>=26)startForegroundService(intent);else startService(intent);
-            Toast.makeText(this,tr("Mod Menu started","Mod Menu запущено"),Toast.LENGTH_SHORT).show();
-        }catch(Throwable t){
-            show(tr("Could not start Mod Menu: ","Не удалось запустить Mod Menu: ")+t.getClass().getSimpleName());
-        }
-    }
-
-    private void stopLiveMenu(){
-        stopService(new Intent(this,LiveMenuOverlayService.class));
-        Toast.makeText(this,tr("Mod Menu stopped","Mod Menu остановлено"),Toast.LENGTH_SHORT).show();
-    }
     private Process startShell(String command)throws Exception{
         java.lang.reflect.Method m=Shizuku.class.getDeclaredMethod("newProcess",String[].class,String[].class,String.class);
         m.setAccessible(true);return (Process)m.invoke(null,new String[]{"sh","-c",command},null,null);
@@ -812,87 +569,6 @@ public class MainActivity extends Activity {
             byte[]b=new byte[8192];int n;while((n=in.read(b))!=-1){if(out.size()+n>MAX_FILE_BYTES)throw new IOException("Архив больше 64 МБ");out.write(b,0,n);}return out.toByteArray();
         }
     }
-    private void chooseGameApk(){
-        Intent pick=new Intent(Intent.ACTION_OPEN_DOCUMENT);
-        pick.addCategory(Intent.CATEGORY_OPENABLE);
-        pick.setType("application/vnd.android.package-archive");
-        pick.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
-        try{startActivityForResult(pick,PICK_GAME_APK);}
-        catch(Throwable t){show(tr("Could not open the APK picker.","Не удалось открыть выбор APK."));}
-    }
-
-    @Override protected void onActivityResult(int requestCode,int resultCode,Intent data){
-        super.onActivityResult(requestCode,resultCode,data);
-        if(requestCode!=PICK_GAME_APK||resultCode!=RESULT_OK||data==null||data.getData()==null)return;
-        selectedGameApkUri=data.getData();
-        try{getContentResolver().takePersistableUriPermission(selectedGameApkUri,Intent.FLAG_GRANT_READ_URI_PERMISSION);}catch(Throwable ignored){}
-        new AlertDialog.Builder(this)
-            .setTitle(tr("Save game data first?","Сначала сохранить данные игры?"))
-            .setMessage(tr("Before preparing the APK, SRML Game Tools will copy the complete pt_saves folder to /sdcard/BackupPT_SAVES. The original folder will remain untouched. Keep Slime Rancher closed during this process. The APK patching module is still being prepared, so this step will only validate the selected APK and create the backup; it will not install or modify the game yet.",
-                "Перед подготовкой APK SRML Game Tools скопирует всю папку pt_saves в /sdcard/BackupPT_SAVES. Исходная папка останется нетронутой. На время операции закрой Slime Rancher. Модуль изменения APK ещё готовится, поэтому сейчас приложение проверит выбранный APK и создаст резервную копию, но пока не будет изменять или устанавливать игру."))
-            .setNegativeButton(tr("Cancel","Отмена"),(d,w)->{})
-            .setPositiveButton(tr("Continue","Продолжить"),(d,w)->prepareSelectedGameApk())
-            .show();
-    }
-
-    private void prepareSelectedGameApk(){
-        if(selectedGameApkUri==null)return;
-        if(!hasPermission()){
-            show(tr("Connect Shizuku before backing up pt_saves.","Подключи Shizuku перед резервным копированием pt_saves."));
-            refreshStatus();
-            requestShizuku();
-            return;
-        }
-        if(modifyApkButton!=null){modifyApkButton.setEnabled(false);modifyApkButton.setText(tr("Preparing…","Подготовка…"));}
-        if(modifyApkStatus!=null)modifyApkStatus.setText(tr("1/3 · Copying and checking APK…","1/3 · Копирование и проверка APK…"));
-        executor.execute(()->{
-            File staged=null;
-            try{
-                staged=new File(getFilesDir(),"selected_slime_rancher.apk");
-                try(InputStream in=getContentResolver().openInputStream(selectedGameApkUri);
-                    FileOutputStream out=new FileOutputStream(staged,false)){
-                    if(in==null)throw new IOException("Не удалось открыть выбранный APK");
-                    byte[]buffer=new byte[65536];int n;long total=0;
-                    while((n=in.read(buffer))!=-1){
-                        total+=n;
-                        if(total>1024L*1024L*1024L)throw new IOException("APK больше 1 ГБ");
-                        out.write(buffer,0,n);
-                    }
-                    out.getFD().sync();
-                }
-                PackageManager pm=getPackageManager();
-                android.content.pm.PackageInfo info=pm.getPackageArchiveInfo(staged.getAbsolutePath(),0);
-                if(info==null||info.packageName==null)throw new IOException("Android не смог прочитать манифест APK");
-                if(!EXPECTED_GAME_PACKAGE.equals(info.packageName))
-                    throw new IOException("Выбран не Slime Rancher Mobile. Package: "+info.packageName);
-                if(info.versionName==null||!EXPECTED_GAME_VERSION.equals(info.versionName))
-                    throw new IOException("Неподдерживаемая версия игры: "+info.versionName+". Нужна "+EXPECTED_GAME_VERSION);
-                ShizukuFileAccess.backupPtSaves();
-                final File finalFile=staged;
-                runOnUiThread(()->{
-                    if(modifyApkStatus!=null)modifyApkStatus.setText(
-                        tr("APK verified: ","APK проверен: ")+info.versionName+
-                        tr("\n2/3 · pt_saves backup verified at /sdcard/BackupPT_SAVES/pt_saves.",
-                           "\n2/3 · Резервная копия pt_saves проверена: /sdcard/BackupPT_SAVES/pt_saves.")+
-                        tr("\n3/3 · APK patcher is not connected yet. The selected APK has not been changed or installed.",
-                           "\n3/3 · Модуль модификации APK ещё не подключён. Выбранный APK не изменён и не установлен."));
-                    if(modifyApkButton!=null){modifyApkButton.setEnabled(true);modifyApkButton.setText(tr("Choose another APK","Выбрать другой APK"));}
-                    AppLog.i(this,"APK_PREPARE","Verified game APK staged at "+finalFile.getAbsolutePath()+"; pt_saves backup verified");
-                });
-            }catch(Throwable t){
-                AppLog.exception(this,"APK_PREPARE","APK preparation failed",t);
-                if(staged!=null)staged.delete();
-                String message=t.getMessage()==null?t.getClass().getSimpleName():t.getMessage();
-                runOnUiThread(()->{
-                    if(modifyApkStatus!=null)modifyApkStatus.setText(tr("Preparation failed: ","Ошибка подготовки: ")+message);
-                    if(modifyApkButton!=null){modifyApkButton.setEnabled(true);modifyApkButton.setText(tr("Try again","Повторить"));}
-                    new AlertDialog.Builder(this).setTitle(tr("Preparation failed","Подготовка не удалась"))
-                        .setMessage(message).setPositiveButton("OK",null).show();
-                });
-            }
-        });
-    }
-
     private void showWorlds(){
         homeMode=1;
         scanSaves();
@@ -915,44 +591,10 @@ public class MainActivity extends Activity {
                 "SettingsTurquoiseIcon.png",tr("Open Mod Menu","Открыть Mod Menu"),()->{
                     homeMode=2;
                     if(permissionPanel!=null)permissionPanel.setVisibility(View.GONE);
-                    renderModMenuControls();
                 });
         }else{
             addLockedModMenuCard();
         }
-    }
-
-    private void addLockedModMenuCard(){
-        LinearLayout card=new LinearLayout(this);
-        card.setOrientation(LinearLayout.VERTICAL);
-        card.setPadding(dp(16),dp(15),dp(16),dp(14));
-        card.setBackground(background(cardColor(),borderColor(),dp(24)));
-        LinearLayout titleRow=new LinearLayout(this);
-        titleRow.setOrientation(LinearLayout.HORIZONTAL);
-        titleRow.setGravity(Gravity.CENTER_VERTICAL);
-        ImageView lock=new ImageView(this);
-        lock.setImageResource(android.R.drawable.ic_lock_lock);
-        lock.setColorFilter(mutedColor());
-        titleRow.addView(lock,new LinearLayout.LayoutParams(dp(23),dp(23)));
-        TextView title=text("SRML Mod Menu",17,mutedColor(),true);
-        title.setPadding(dp(9),0,0,0);
-        titleRow.addView(title);
-        card.addView(titleRow);
-        TextView detail=text(
-            tr("Locked until a compatible modified game is installed and the saved pt_saves data has been restored.",
-               "Заблокировано до установки совместимой модифицированной игры и восстановления сохранений pt_saves."),
-            13,mutedColor(),false);
-        detail.setPadding(dp(3),dp(10),dp(3),dp(10));
-        card.addView(detail);
-        Button locked=actionButton(tr("Locked","Заблокировано"),()->Toast.makeText(this,
-            tr("Complete APK preparation and save transfer first.","Сначала заверши подготовку APK и перенос сохранений."),
-            Toast.LENGTH_LONG).show());
-        locked.setEnabled(false);
-        locked.setAlpha(0.55f);
-        card.addView(locked,new LinearLayout.LayoutParams(-1,dp(48)));
-        LinearLayout.LayoutParams params=new LinearLayout.LayoutParams(-1,-2);
-        params.bottomMargin=dp(12);
-        content.addView(card,params);
     }
 
     private void addToolCard(String title,String description,String iconName,String buttonLabel,Runnable action){
@@ -972,41 +614,6 @@ public class MainActivity extends Activity {
         content.addView(card,params);
     }
 
-    private void renderModMenuControls(){
-        content.removeAllViews();
-        addHeader("SRML Mod Menu (Cheat)","SettingsTurquoiseIcon.png");
-        Button back=actionButton(tr("Back","Назад"),()->{homeMode=0;setPage(0);});
-        back.setBackground(background(TEAL,Color.TRANSPARENT,dp(25)));
-        LinearLayout.LayoutParams backParams=new LinearLayout.LayoutParams(-1,dp(44));
-        backParams.bottomMargin=dp(14);
-        content.addView(back,backParams);
-        addSectionCard(tr("Floating Mod Menu","Плавающее Mod Menu"),
-            tr("Start the floating control bubble, then open Slime Rancher. Tap the SR bubble to show or hide the panel. You can also launch the game from here.","Запусти плавающую кнопку управления, затем открой Slime Rancher. Нажми SR, чтобы открыть или скрыть панель. Игру также можно запустить отсюда."));
-        Button start=actionButton(tr("Start floating menu","Запустить плавающее меню"),this::startLiveMenu);
-        start.setBackground(background(PINK,Color.TRANSPARENT,dp(26)));
-        content.addView(start,new LinearLayout.LayoutParams(-1,dp(50)));
-        Button launch=actionButton(tr("Launch Slime Rancher","Запустить Slime Rancher"),this::launchGame);
-        launch.setBackground(background(TEAL,Color.TRANSPARENT,dp(26)));
-        LinearLayout.LayoutParams launchParams=new LinearLayout.LayoutParams(-1,dp(50));
-        launchParams.topMargin=dp(9);
-        content.addView(launch,launchParams);
-        Button stop=actionButton(tr("Stop floating menu","Остановить плавающее меню"),this::stopLiveMenu);
-        LinearLayout.LayoutParams stopParams=new LinearLayout.LayoutParams(-1,dp(50));
-        stopParams.topMargin=dp(9);
-        content.addView(stop,stopParams);
-        LinearLayout limitationCard=new LinearLayout(this);
-        limitationCard.setOrientation(LinearLayout.VERTICAL);
-        limitationCard.setPadding(dp(16),dp(14),dp(16),dp(14));
-        limitationCard.setBackground(background(cardColor(),borderColor(),dp(22)));
-        TextView limitationTitle=text(tr("Current limitation","Текущее ограничение"),14,inkColor(),true);
-        TextView limitationText=text(tr("The overlay itself works independently of the game. Its controls are still a UI prototype: live game values are not connected yet. Starting the overlay does not modify the game APK.","Оверлей работает отдельно от игры. Его элементы пока остаются прототипом интерфейса: изменение игровых значений ещё не подключено. Для запуска оверлея APK игры изменять не нужно."),12,mutedColor(),false);
-        limitationText.setPadding(0,dp(6),0,0);
-        limitationCard.addView(limitationTitle);
-        limitationCard.addView(limitationText);
-        LinearLayout.LayoutParams limitationParams=new LinearLayout.LayoutParams(-1,-2);
-        limitationParams.topMargin=dp(16);
-        content.addView(limitationCard,limitationParams);
-    }
     private void showBackups(){
         showingBackups=true;
         if(!hasPermission()){show(tr("Connect Shizuku to view backups.","Подключи Shizuku для просмотра резервных копий."));refreshStatus();return;}
