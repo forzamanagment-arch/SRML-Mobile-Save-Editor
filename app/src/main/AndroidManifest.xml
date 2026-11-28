@@ -2,19 +2,14 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <application
         android:allowBackup="false"
+        android:icon="@mipmap/ic_launcher"
         android:label="SRML Game Tools"
         android:theme="@android:style/Theme.Material.Light.NoActionBar"
         android:usesCleartextTraffic="false"
         android:supportsRtl="true">
-        <activity
-            android:name=".SaveAnalyzerActivity"
-            android:exported="false" />
-        <activity
-            android:name=".SaveEditorActivity"
-            android:exported="false" />
-        <activity
-            android:name=".MainActivity"
-            android:exported="true">
+        <activity android:name=".SaveAnalyzerActivity" android:exported="false" />
+        <activity android:name=".SaveEditorActivity" android:exported="false" />
+        <activity android:name=".MainActivity" android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />

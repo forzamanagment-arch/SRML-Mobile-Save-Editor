@@ -593,7 +593,7 @@ public class MainActivity extends Activity {
                     if(permissionPanel!=null)permissionPanel.setVisibility(View.GONE);
                 });
         }else{
-            addLockedModMenuCard();
+            // Mod Menu prototype was removed from release 0.1.
         }
     }
 
