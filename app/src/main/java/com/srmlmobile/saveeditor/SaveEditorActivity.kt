@@ -62,7 +62,6 @@ class SaveEditorActivity : Activity() {
         val currentEnergyOffset: Int?,
         val inventorySlots: List<InventoryField>,
         val waterSlot: InventoryField?,
-        val labPinkPlortCountOffset: Int?,
         val sevenZeeLevelOffset: Int?,
         val sourceName: String
     )
@@ -83,7 +82,6 @@ class SaveEditorActivity : Activity() {
     private var currentEnergyInput: EditText? = null
     private val slotEditors = mutableListOf<SlotEditor>()
     private var waterCountInput: EditText? = null
-    private var labPinkPlortInput: EditText? = null
     private var sevenZeeLevelInput: EditText? = null
     private var waterTypeSpinner: Spinner? = null
     private var pendingArchive: ByteArray? = null
@@ -276,15 +274,6 @@ class SaveEditorActivity : Activity() {
         val fifth = records.getOrNull(4)
         val waterSlot = fifth?.takeIf { it.id == EMPTY_SLOT_ID || it.id == WATER_ID || it.id == MAGIC_WATER_ID }
 
-        // Experimental lab lookup: SRAD records for item ID 6 outside the player's own block.
-        // Accept only a single unambiguous match; never reuse the player inventory slot offsets.
-        val labPinkCandidates = findAll(payload, INVENTORY_MARKER).filter { marker ->
-            marker !in playerTag until minOf(payload.size, playerTag + 6000) &&
-                readU32(payload, marker + INVENTORY_MARKER.size) == 6L
-        }
-        val labPinkPlortCountOffset = labPinkCandidates.singleOrNull()?.let { it + INVENTORY_MARKER.size + 4 }
-            ?.takeIf { readU32(payload, it) != null }
-
         // Experimental 7Zee candidate from SRPL.j: key 3000 followed by the stored level.
         val key3000 = byteArrayOf(0xB8.toByte(), 0x0B, 0x00, 0x00)
         val sevenZeeCandidates = findAllInRange(
@@ -296,7 +285,7 @@ class SaveEditorActivity : Activity() {
         return ParsedSave(
             entries, gameIndex, payload, newbucksOffset, keysOffset,
             currentHealthOffset, currentEnergyOffset,
-            regularSlots, waterSlot, labPinkPlortCountOffset, sevenZeeLevelOffset, name
+            regularSlots, waterSlot, sevenZeeLevelOffset, name
         )
     }
 
@@ -306,7 +295,6 @@ class SaveEditorActivity : Activity() {
         keysInput = null
         currentHealthInput = null
         currentEnergyInput = null
-        labPinkPlortInput = null
         sevenZeeLevelInput = null
         buildBase(tr("Save dashboard", "Панель сохранения"))
         addSection(tr("PLAYER HUD", "ПАРАМЕТРЫ ИГРОКА"))
@@ -435,13 +423,7 @@ class SaveEditorActivity : Activity() {
         })
 
         addSection(tr("EXPERIMENTAL", "ЭКСПЕРИМЕНТАЛЬНОЕ"))
-        addHint(tr("These two save fields are experimental. Test on a duplicate world first.", "Эти два поля экспериментальные. Сначала проверяй на копии мира."))
-        data.labPinkPlortCountOffset?.let { offset ->
-            labPinkPlortInput = addNumberField(
-                tr("Pink Plorts in Lab Refinery", "Розовые плорты в лабораторном преобразователе"),
-                (readU32(data.payload, offset) ?: 0L).toString()
-            )
-        } ?: addHint(tr("Lab Pink Plorts: unique SRAD record not found in this save.", "Лаборатория: однозначная запись розовых плортов не найдена."))
+        addHint(tr("7Zee Club level is experimental. Test on a duplicate world first.", "Уровень клуба 7Zee экспериментальный. Сначала проверяй на копии мира."))
         data.sevenZeeLevelOffset?.let { offset ->
             sevenZeeLevelInput = addNumberField(
                 tr("7Zee Club Level (experimental)", "Уровень клуба 7Zee (экспериментально)"),
@@ -728,9 +710,6 @@ class SaveEditorActivity : Activity() {
             val energyValue = currentEnergyInput?.text?.toString()?.let {
                 parseUnsigned(it, "Текущая энергия")
             }
-            val labPinkValue = labPinkPlortInput?.text?.toString()?.let {
-                parseUnsigned(it, "Розовые плорты лаборатории")
-            }
             val sevenZeeValue = sevenZeeLevelInput?.text?.toString()?.let {
                 parseUnsigned(it, "Уровень клуба 7Zee")
             }
@@ -758,11 +737,6 @@ class SaveEditorActivity : Activity() {
                 val offset = data.currentEnergyOffset ?: error("Поле текущей энергии не распознано")
                 writeU32(payload, offset, energyValue)
                 if (readU32(payload, offset) != energyValue) error("Проверка текущей энергии не пройдена")
-            }
-            if (labPinkValue != null) {
-                val offset = data.labPinkPlortCountOffset ?: error("Поле розовых плортов лаборатории не распознано")
-                writeU32(payload, offset, labPinkValue)
-                if (readU32(payload, offset) != labPinkValue) error("Проверка розовых плортов лаборатории не пройдена")
             }
             if (sevenZeeValue != null) {
                 val offset = data.sevenZeeLevelOffset ?: error("Поле уровня 7Zee не распознано")
