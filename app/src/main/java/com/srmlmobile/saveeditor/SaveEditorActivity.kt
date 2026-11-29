@@ -289,7 +289,7 @@ class SaveEditorActivity : Activity() {
         val key3000 = byteArrayOf(0xB8.toByte(), 0x0B, 0x00, 0x00)
         val sevenZeeCandidates = findAllInRange(
             payload, key3000, playerTag, minOf(payload.size, playerTag + 12000)
-        ).filter { readU32(payload, it + 4) == 13L }
+        ).filter { readU32(payload, it + 4)?.let { level -> level in 0L..28L } == true }
         val sevenZeeLevelOffset = sevenZeeCandidates.singleOrNull()?.plus(4)
             ?.takeIf { readU32(payload, it) != null }
 
@@ -447,7 +447,16 @@ class SaveEditorActivity : Activity() {
                 tr("7Zee Club Level (experimental)", "Уровень клуба 7Zee (экспериментально)"),
                 (readU32(data.payload, offset) ?: 0L).toString()
             )
-        } ?: addHint(tr("7Zee: candidate SRPL.j[3000] = 13 was not uniquely found.", "7Zee: кандидат SRPL.j[3000] = 13 не найден однозначно."))
+        } ?: page.addView(TextView(this).apply {
+            text = tr(
+                "ERROR: 7Zee Club level entry was not found. The 7Zee Club may not be unlocked in this save, so editing is unavailable.",
+                "ОШИБКА: строка уровня клуба 7Zee не найдена. Возможно, клуб 7Zee ещё не открыт в этом сохранении. Редактирование недоступно."
+            )
+            textSize = 12f
+            typeface = GameAssets.typeface(this@SaveEditorActivity, true)
+            setTextColor(Color.rgb(220, 72, 92))
+            setPadding(dp(2), dp(6), dp(2), dp(10))
+        })
 
         addSection(tr("INVENTORY", "ИНВЕНТАРЬ"))
         addHint(tr("Four item slots and one dedicated water slot. Tap a tile to choose an item.", "Четыре слота предметов и отдельный слот воды. Нажми на плитку, чтобы выбрать предмет."))
@@ -725,7 +734,9 @@ class SaveEditorActivity : Activity() {
             val sevenZeeValue = sevenZeeLevelInput?.text?.toString()?.let {
                 parseUnsigned(it, "Уровень клуба 7Zee")
             }
-            if (sevenZeeValue != null && sevenZeeValue > 28L) error("Уровень 7Zee должен быть в диапазоне 0–28")
+            if (sevenZeeValue != null && sevenZeeValue !in 0L..28L) {
+                error("Уровень 7Zee должен быть в диапазоне 0–28. Сохранение отменено.")
+            }
             if (newbucksValue != null) {
                 val offset = data.newbucksOffset ?: error("Поле Ньюбаксов не распознано")
                 writeU32(payload, offset, newbucksValue)
