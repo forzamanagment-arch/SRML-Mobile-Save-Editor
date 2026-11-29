@@ -52,3 +52,5 @@ jobs:
           name: SRML-Game-Tools-0.1-debug
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
+
+# Rebuild after experimental save-editor fields update.
